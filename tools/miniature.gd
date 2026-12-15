@@ -13,7 +13,7 @@ func _ready() -> void:
 			elif id == "D":
 				var st := Node3D.new(); n.add_child(st); var r := Razzo.new(); r.naz = nz; r._booster(st, 15.0, 1.6); r.free(); su = 13.0; giu = -0.6; largo = 5.0
 			elif id == "rampa":
-				var r := Rampa.new(); n.add_child(r); var z := Razzo.new(); r.add_child(z); z.costruisci(nz, 2); r.adatta(z); z.position.y = Rampa.PIANO; su = 46.0; largo = 34.0
+				var r := Rampa.new(); r.spoglia = true; n.add_child(r); var z := Razzo.new(); r.add_child(z); z.costruisci(nz, 2); r.adatta(z); z.position.y = Rampa.PIANO; su = 46.0; largo = 34.0
 			else:
 				var v := Nave.crea(id, nz); n.add_child(v); su = v.alto; giu = v.basso; largo = {"int": 7.0, "att": 6.0, "f": 7.5, "sat": 2.6, "b": 5.0 if nz == "usa" else 8.0, "c": 5.0 if nz == "usa" else 11.0, "d": 7.6, "e": 5.4, "h": 10.5, "son": 4.4, "ast": 1.5, "eva": 1.5, "foto": 2.4}.get(id, 2.4)
 				if id == "eva": n.rotation.z = 0.35

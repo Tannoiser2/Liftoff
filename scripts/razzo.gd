@@ -11,6 +11,7 @@ const STADI := {
 }
 const R_CAP := [0.0, 0.95, 1.15, 1.75, 2.3]
 var ausiliari := false
+var caps := ""         # capsula vera da mettere in cima
 var carico := ""       # "" capsula con torre, "ogiva" satellite sotto carenatura, "navetta"
 var naz := "usa"
 var tipo := 1
@@ -163,12 +164,15 @@ func _capsula(y: float, r: float) -> void:
 	var rosso := Utile.mat(Color(0.66, 0.13, 0.09) if naz != "europa" else Color(0.75, 0.56, 0.14), 0.55)
 	var scudo := Utile.mat(Color(0.22, 0.15, 0.11), 0.9)
 	var h := r * 1.75
-	Utile.pezzo(capsula, Utile.tornio([Vector2(0.0, -0.18 * r), Vector2(r * 0.6, -0.11 * r), Vector2(r, 0.03)], 36), scudo)
-	if naz == "urss":
-		Utile.pezzo(capsula, Utile.tornio([Vector2(r, 0.0), Vector2(r, h * 0.35), Vector2(r * 0.86, h * 0.65), Vector2(r * 0.5, h * 0.93), Vector2(r * 0.34, h)], 40), mc)
+	if caps in ["a", "b", "c"] and carico == "" and not (caps == "a" and naz == "urss"):
+		var nc := Nave.new(); nc.naz = naz; capsula.add_child(nc); h = nc.cabina_vera(caps, r) - r * 0.42
 	else:
-		Utile.pezzo(capsula, Utile.tornio([Vector2(r, 0.0), Vector2(r * 0.4, h * 0.82), Vector2(r * 0.36, h)], 40), mc)
-	Utile.pezzo(capsula, Utile.tornio([Vector2(r * 0.37, h), Vector2(r * 0.35, h + r * 0.4), Vector2(0, h + r * 0.46)], 28), mc)
+		Utile.pezzo(capsula, Utile.tornio([Vector2(0.0, -0.18 * r), Vector2(r * 0.6, -0.11 * r), Vector2(r, 0.03)], 36), scudo)
+		if naz == "urss":
+			Utile.pezzo(capsula, Utile.tornio([Vector2(r, 0.0), Vector2(r, h * 0.35), Vector2(r * 0.86, h * 0.65), Vector2(r * 0.5, h * 0.93), Vector2(r * 0.34, h)], 40), mc)
+		else:
+			Utile.pezzo(capsula, Utile.tornio([Vector2(r, 0.0), Vector2(r * 0.4, h * 0.82), Vector2(r * 0.36, h)], 40), mc)
+		Utile.pezzo(capsula, Utile.tornio([Vector2(r * 0.37, h), Vector2(r * 0.35, h + r * 0.4), Vector2(0, h + r * 0.46)], 28), mc)
 	if carico != "":            # niente torre di salvataggio: ogiva o navetta al posto della capsula
 		for c in capsula.get_children(): capsula.remove_child(c); c.queue_free()
 		if carico == "navetta":

@@ -20,7 +20,11 @@ func _init(gioco: Node, ii: int) -> void:
 
 func monta() -> void:
 	for c in get_children(): remove_child(c); c.queue_free()
-	var x := m.g(i)
+	var x := m.g(i); cartelli = []; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if gg.porto and progetta:
+		var nuova: bool = gg.porto.zona != "missione" or gg.porto.missione_k != scelto; gg.porto.aggiorna(m, i, gg.bozza, scelto)
+		if nuova: gg.porto.vai("missione")
+	elif gg.porto and not progetta and gg.porto.zona == "missione": gg.porto.vai("" if gg.zona_p == "elenco" else gg.zona_p)
 	if progetta: _progetto(x)
 	else: _lavagna(x)
 
@@ -30,9 +34,22 @@ func _frase(id: String) -> String:
 	return Dati.PROG[id].n + ". " + DESCR[id]
 
 # ------------------------------------------------------------------ lavagna
+## Lo spazioporto: in alto le zone, in mezzo la vista 3D, sotto le schede di cio' che si vede. "Elenco" mostra tutto in una pagina.
 func _lavagna(x: Dictionary) -> void:
-	var g := Stile.griglia(5, 8); g.size_flags_vertical = Control.SIZE_EXPAND_FILL; g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; add_child(g)
-	for id in ORD: g.add_child(_tessera(x, id))
+	var zn := Stile.h(7); zn.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(zn)
+	for z in [""] + Spazioporto.ORD + ["elenco"]:
+		var t := Stile.tasto({"": "Panoramica", "elenco": "Elenco", "razzi": "Razzi", "capsule": "Capsule", "moduli": "Moduli", "satelliti": "Satelliti", "uomini": "Astronauti", "rampe": "Rampe"}[z], func(): _zona(z), gg.zona_p == z, 15, 44); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; zn.add_child(t)
+	if gg.zona_p == "elenco":
+		var g := Stile.griglia(5, 8); g.size_flags_vertical = Control.SIZE_EXPAND_FILL; g.size_flags_horizontal = Control.SIZE_EXPAND_FILL; add_child(g)
+		for id in ORD: g.add_child(_tessera(x, id))
+	elif gg.zona_p == "": _panoramica(x)
+	else:
+		var ids: Array = Spazioporto.ZONE[gg.zona_p].ids; add_child(Stile.molla()); var f := Stile.h(8); f.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(f)
+		var fr: float = gg.porto.frazione(gg.zona_p) if gg.porto else 1.0
+		if fr < 0.98: f.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; f.custom_minimum_size.x = maxf(ids.size() * 238.0, (gg.radice.size.x - 24) * fr)
+		if ids.size() == 1: f.add_child(Stile.molla())
+		for id in ids: var te := _tessera(x, id); te.custom_minimum_size.y = 142; te.size_flags_vertical = Control.SIZE_SHRINK_END; te.size_flags_stretch_ratio = 1.0; f.add_child(te)
+		if ids.size() == 1: f.add_child(Stile.molla())
 	var p := Stile.pan(Stile.SMALTO, Stile.SMALTO_S, 4, 16, 10); add_child(p); var r := Stile.h(12); p.add_child(r)
 	_passi(r, x)
 	var ce := Stile.v(2); ce.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ce.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_child(ce)
@@ -51,7 +68,43 @@ func _lavagna(x: Dictionary) -> void:
 		r.add_child(Stile.tasto("Guarda i voli", func(): _apri(true)))
 		r.add_child(Stile.rosso(Stile.tasto("Alle missioni", func(): gg.progetta = true; gg.fai(i, "prosegui", {}), false, 18, 54)))
 
-func _apri(si: bool) -> void: progetta = si; gg.progetta = si; monta()
+func _zona(z: String) -> void:
+	gg.zona_p = z
+	if gg.porto and z != "elenco": gg.porto.vai(z)
+	monta()
+
+## i cartelli sopra gli edifici: si toccano per entrarci
+func _panoramica(x: Dictionary) -> void:
+	var a := Control.new(); a.size_flags_vertical = Control.SIZE_EXPAND_FILL; a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; a.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(a); cartelli = []
+	for z in Spazioporto.ORD:
+		var q: Dictionary = Spazioporto.ZONE[z]; var av := 0; var sc := 0
+		for id in q.ids:
+			if m.ha(i, id): av += 1
+			if m.ha(i, id) and int(Dati.PROG[id].uni) > 0 and id != "ast": sc += m.scorta(i, id)
+		var s2 := "%d di %d avviati%s" % [av, q.ids.size(), ", %d in magazzino" % sc if sc else ""]
+		if z == "rampe": s2 = "%d, pronte %d" % [x.rampe.size(), m.rampe_ok(i)]
+		if z == "uomini": s2 = "%d in servizio" % x.astro.size() if m.ha(i, "ast") else "programma da avviare"
+		var b := Stile.tasto("", func(): _zona(z), false, 14, 54); b.custom_minimum_size = Vector2(206, 54); a.add_child(b); var v := Stile.v(0); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v)
+		for l in [Stile.lab(q.n, 15, Stile.INK, Stile.grasso), Stile.lab(s2, 12)]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+		cartelli.append([b, q.p + Vector3(0, q.h + 4.0, 0), a])
+var cartelli: Array = []
+func _process(_dt: float) -> void:
+	if cartelli.is_empty() or gg.porto == null or not is_instance_valid(gg.porto) or not is_instance_valid(cartelli[0][0]): return
+	var cam: Camera3D = gg.porto.cam; var presi: Array = []; var ord := cartelli.duplicate(); ord.sort_custom(func(a, b): return a[1].z > b[1].z)
+	for c in ord:
+		var b: Button = c[0]; var a: Control = c[2]; b.visible = not cam.is_position_behind(c[1]); var p: Vector2 = cam.unproject_position(c[1]) - a.global_position - Vector2(b.size.x / 2, b.size.y)
+		p = Vector2(clampf(p.x, 0, maxf(0, a.size.x - b.size.x)), clampf(p.y, 0, maxf(0, a.size.y - b.size.y))); var re := Rect2(p, b.size)
+		for g_ in 6:
+			for z in presi: if z.grow(4).intersects(re): re.position.y = z.position.y - re.size.y - 6
+		if re.position.y < 0:
+			re.position.y = 0
+			for g_ in 4: for z in presi: if z.grow(4).intersects(re): re.position.x = z.end.x + 6
+		presi.append(re); b.position = re.position
+
+func _apri(si: bool) -> void:
+	progetta = si; gg.progetta = si
+	if gg.porto: gg.porto.missione_k = scelto; gg.porto.vai("missione" if si else ("" if gg.zona_p == "elenco" else gg.zona_p))
+	monta()
 
 func _passi(r: Container, x: Dictionary) -> void:
 	var v := Stile.v(4); r.add_child(v)
@@ -102,7 +155,9 @@ func _tocca(id: String, puo: bool, perche: String) -> void:
 	if not puo:
 		gg.avviso(perche if perche != "" else ("Prima avvia il programma." if not m.ha(i, id) else "Qui la ricerca non può più aiutare."), false); _su(id); return
 	if m.g(i).passo == "acquisti": gg.fai(i, "compra", {"id": id})
-	else: gg.fai(i, "ricerca", {"id": id, "n": mini(dadi, mini(m.dadi_liberi(i, id), int(m.g(i).cassa / Dati.PROG[id].dado)))})
+	else:
+		if gg.porto: gg.porto.lavora(id)
+		gg.fai(i, "ricerca", {"id": id, "n": mini(dadi, mini(m.dadi_liberi(i, id), int(m.g(i).cassa / Dati.PROG[id].dado)))})
 
 # ------------------------------------------------------------------ tavolo di progetto
 func _tipi() -> Array: return ["sat", "sub", "orb", "mod", "flyby", "sonda", "marte", "venere", "pass", "orbl", "all"]
@@ -141,7 +196,7 @@ func _progetto(x: Dictionary) -> void:
 	if x.dich == 0: v.add_child(Stile.para("L'anno scorso non hai dichiarato lanci: quest'anno si resta a terra.", 160, 15))
 	for k in int(x.dich):
 		var t := "Lancio %d\n%s" % [k + 1, Dati.MISS[b[k].tipo].n if k < b.size() else "da progettare"]
-		var bt := Stile.tasto(t, func(): scelto = k; monta(), scelto == k, 14, 62); bt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bt.custom_minimum_size.x = 160; v.add_child(bt)
+		var bt := Stile.tasto(t, func(): scelto = k; cambia = false; monta(), scelto == k, 14, 62); bt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bt.custom_minimum_size.x = 160; v.add_child(bt)
 	if scelto < b.size(): v.add_child(Stile.tasto("Togli questo lancio", func(): b.remove_at(scelto); monta(), false, 14, 44))
 	v.add_child(Stile.molla())
 	v.add_child(Stile.para("Lanci da dichiarare per il prossimo anno", 160, 14, Stile.INK, Stile.grasso))
@@ -149,15 +204,21 @@ func _progetto(x: Dictionary) -> void:
 	for k in x.rampe.size() + 1: var q := Stile.tasto(str(k), func(): gg.dich = k; monta(), gg.dich == k, 18); q.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rr.add_child(q)
 	v.add_child(Stile.para("Un lancio dichiarato e non fatto costa 3 MB di budget.", 160, 13))
 	# --- scelte
-	var ce := Stile.pan(); ce.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(ce); var c := Stile.v(7); ce.add_child(c)
+	var cc := Stile.v(0); cc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cc.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(cc); cc.add_child(Stile.molla())      # sopra si vede il razzo sulla rampa
+	var ce := Stile.pan(Color(Stile.SMALTO, 0.95)); cc.add_child(ce); var c := Stile.v(6); ce.add_child(c)
 	if x.dich > 0:
+		if scelto < b.size() and not cambia:
+			var tt := Stile.h(8); c.add_child(tt); tt.add_child(Stile.foto("res://mini/%s_%s.webp" % [x.naz, ICO[b[scelto].tipo]], 40, 40)); var nt := Stile.para(Dati.MISS[b[scelto].tipo].n, 260, 17, Stile.INK, Stile.titoli); nt.size_flags_vertical = Control.SIZE_SHRINK_CENTER; tt.add_child(nt); tt.add_child(Stile.tasto("Cambia missione", func(): cambia = true; monta(), false, 14, 40)); _opzioni(c, x, b[scelto]); _resto(x, h, v, b, fin); return
 		var g := Stile.griglia(6, 6); c.add_child(g)
 		for t in _tipi():
 			var att: bool = scelto < b.size() and b[scelto].tipo == t; var bb := Stile.tasto("", func(): _metti(nuova_missione(t)), att, 12, 100); bb.custom_minimum_size.x = 104; bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(bb)
 			var vv := Stile.v(0); vv.set_anchors_preset(Control.PRESET_FULL_RECT); vv.offset_top = 4; vv.offset_bottom = -4; vv.offset_left = 4; vv.offset_right = -4; vv.mouse_filter = Control.MOUSE_FILTER_IGNORE; bb.add_child(vv)
 			vv.add_child(Stile.foto("res://mini/%s_%s.webp" % [x.naz, ICO[t]], 52, 52)); var ll := Stile.para(Dati.MISS[t].n, 90, 12, Stile.INK, Stile.grasso); ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ll.size_flags_vertical = Control.SIZE_EXPAND_FILL; ll.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; vv.add_child(ll)
-		if scelto < b.size(): _opzioni(c, x, b[scelto])
+		if scelto < b.size(): c.add_child(Stile.tasto("Tieni la missione di prima", func(): cambia = false; monta(), false, 14, 40))
 		else: c.add_child(Stile.para("Scegli una missione: razzo ed equipaggio vengono proposti, poi li cambi come vuoi.", 400, 17))
+	_resto(x, h, v, b, fin)
+var cambia := false
+func _resto(x: Dictionary, h: Container, _v: Container, b: Array, fin: bool) -> void:
 	# --- controllo
 	var dx := Stile.pan(Stile.NERO, Stile.SMALTO_S, 4, 14, 12); dx.custom_minimum_size.x = 316; h.add_child(dx); var d := Stile.v(5); dx.add_child(d)
 	if scelto < b.size(): _controllo(d, x, b[scelto])
@@ -172,6 +233,7 @@ func _progetto(x: Dictionary) -> void:
 	else: r.add_child(Stile.rosso(Stile.tasto("Torna ai programmi", func(): _apri(false), false, 18, 54)))
 
 func _metti(x: Dictionary) -> void:
+	cambia = false
 	if scelto < gg.bozza.size(): gg.bozza[scelto] = x
 	else: gg.bozza.append(x); scelto = gg.bozza.size() - 1
 	monta()

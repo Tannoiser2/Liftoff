@@ -4,6 +4,7 @@ extends Node3D
 
 const PIANO := 6.2            # quota su cui poggia il razzo
 var torre: Node3D
+var spoglia := false            # nello spazioporto bastano tavola, torre e serbatoi
 var bracci: Array[Node3D] = []
 var mezzi: Array[Node3D] = []
 var partenze := [Vector3(-96, 0, 2), Vector3(-104, 0, -3)]
@@ -49,6 +50,7 @@ func _ready() -> void:
 			Utile.trave(sg, q[0] + Vector3(cos(a) * q[1] * 0.95, 0, sin(a) * q[1] * 0.95), Vector3(q[0].x + cos(a) * q[1], 0, q[0].z + sin(a) * q[1]), 0.3)
 		Utile.trave(sg, Vector3(q[0].x, 0.7, q[0].z), Vector3(signf(q[0].x) * 9, 0.7, -9), 0.4)
 		Utile.pezzo(self, sg.commit(), bianco)
+	if spoglia: torre = Node3D.new(); add_child(torre); return
 	# bunker di controllo
 	var b := Node3D.new(); b.position = Vector3(131, 0, 0); add_child(b)
 	Utile.scatola(b, Vector3(22, 4, 30), Vector3(0, 2, 0), cem)
@@ -182,7 +184,7 @@ func apri_bracci(f: float) -> void:
 		bracci[i].rotation.y = -smoothstep(0.0, 1.0, f) * 1.75
 
 func muovi_mezzi(f: float) -> void:
-	for i in 2:
+	for i in mezzi.size():
 		var p: Vector3 = partenze[i].lerp(arrivi[i], smoothstep(0.0, 1.0, f))
 		mezzi[i].position = p
 		var d: Vector3 = arrivi[i] - partenze[i]

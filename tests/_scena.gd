@@ -7,7 +7,8 @@ func _ready() -> void:
 	for k in ["para", "in_volo"]: if o.has(k): u[k] = o[k]
 	var x := {"tipo": o.tipo, "razzo": o.razzo, "umana": true, "mod": o.get("mod", "d"), "kick": o.has("kick"), "aus": o.has("aus")}
 	if o.caps != "": x.caps = o.caps
-	var s := Scena.per(u, x, o.naz, {"salvati": o.has("salvati")}); s.voce.connect(func(t): print("%.1f " % s.t, t)); s.finita.connect(func(): print("fine %.1f" % s.t)); add_child(s)
+	if o.has("m"): u.motivo = o.m; u.ok = int(o.grav) < 2; var gr := Guasti.LISTA.filter(func(r): return r[2] == o.m); u.voce_a = gr[0][3] if gr.size() else ""; u.voce_b = gr[0][4] if gr.size() else ""
+	var s := Scena.per(u, x, o.naz, {"salvati": o.has("salvati"), "caso": int(o.get("caso", 0)), "eq": int(o.get("eq", 2)), "lem": 2}); s.voce.connect(func(t): print("%.1f " % s.t, t)); s.finita.connect(func(): print("fine %.1f" % s.t)); add_child(s)
 	var k := 0
 	for t in o.tempi.split(","):
 		while s.t < float(t) and not s.chiusa: await get_tree().process_frame

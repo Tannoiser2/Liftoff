@@ -21,7 +21,9 @@ Uso privato nella ludoteca. Per distribuirla ad altri serve il permesso dell'aut
 ## Com'è fatto
 
 - `scripts/dati.gd` numeri, `motore.gd` regole e stato (un dizionario JSON), `volo.gd` passi e tabelle dei guasti, `eventi.gd` carte, `ia.gd` i quattro direttori.
-- `scripts/scena_*.gd` scene 3D: lancio, spazio, Luna, rientro. `razzo.gd`, `nave.gd`, `rampa.gd` modelli costruiti a codice, `regia.gd` telecamera (mouse e tocco).
+- `scripts/scena_*.gd` scene 3D: lancio, spazio, cabina, Luna, rientro. `razzo.gd` e `rampa.gd` modelli costruiti a codice, `nave.gd` veicoli e tute (modelli della NASA), `regia.gd` telecamera (mouse e tocco).
+- `scripts/guasti.gd` il catalogo: ogni esito delle tabelle ha la sua scena e le sue voci. `tests/guasti.gd` controlla che non ne manchi nessuno.
+- `scripts/traiettoria.gd` il volo visto dalla mappa, `spazioporto.gd` officine, hangar e rampe dietro al piano dell'anno.
 - `scripts/gioco.gd` giro del gioco, menu, rete; `piano.gd` programmi e progetto dei voli; `stile.gd` console.
 - Opzioni: quali scene vedere (tutte, anche dei rivali, per partenza) e ritmo (calmo, svelto, avanti a mano). Chi gioca online mette in coda gli stati: nessuna scena viene tagliata.
 - Sala proiezioni (menu): ogni scena a richiesta, per le quattro nazioni.
@@ -32,6 +34,7 @@ Uso privato nella ludoteca. Per distribuirla ad altri serve il permesso dell'aut
 ```
 godot --headless --path . -s tests/compila.gd
 godot --headless --path . -s tests/regole.gd
+godot --headless --path . -s tests/guasti.gd -- 160
 godot --headless --path . -s tests/sim.gd -- 60 [reborn]
 godot --headless --path . --fixed-fps 30 res://tests/_auto.tscn -- foto=1 senza_salvataggi [reborn]
 tools/costruisci_web.sh && python3 tests/browser.py /tmp
@@ -40,3 +43,8 @@ python3 tools/controlla_glifi.py
 
 La pubblicazione su GitHub Pages parte a mano (Actions, Pubblica) o con un commit che contiene `[pubblica]`.
 Coste dei continenti: Natural Earth (pubblico dominio).
+
+## Modelli 3D
+
+Tute, capsule Mercury, Gemini e Apollo, Soyuz, modulo lunare, Agena, navetta e sonda vengono da [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources), liberi e senza copyright: crediti NASA. Il gioco non è fatto né approvato dalla NASA.
+`tools/modelli_nasa.py` (con `pip install bpy`) li divide in pezzi, li alleggerisce e mette lo scheletro alle tute; `tools/insegne.py` ci dipinge scritte e bandiere delle altre nazioni.

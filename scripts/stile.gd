@@ -69,16 +69,28 @@ class Dado extends Control:
 		var p := {1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, 1], [-1, 1], [1, -1]], 5: [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], 6: [[-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]]}
 		for q in p.get(n, []): draw_circle(Vector2(l / 2 + q[0] * l * 0.26, l / 2 + q[1] * l * 0.26), r, INK)
 
-## il percorso della missione: un nodo per passo
+## il percorso della missione: la rampa, un nodo per passo e il missile che ci viaggia sopra
 class Rotta extends Control:
-	var passi: Array = []; var storia: Array = []; var k := 0
+	var passi: Array = []; var storia: Array = []; var k := 0; var pos := 0.0; var meta := 0.0; var corre := false; var colore := CREMA; var scoppio := -1.0; var ora := 0.0
+	func x_di(q: float) -> float: return 20.0 + (size.x - 40.0) * q / maxf(1.0, passi.size())
+	func _process(dt: float) -> void:
+		ora += dt; if scoppio >= 0.0: scoppio += dt
+		queue_redraw()
 	func _draw() -> void:
 		var n := passi.size()
 		if n == 0: return
-		var dx := (size.x - 24.0) / maxf(1.0, n - 1) if n > 1 else 0.0; var y := size.y / 2
-		draw_line(Vector2(12, y), Vector2(size.x - 12, y), SMALTO_S, 3.0)
-		if k > 0: draw_line(Vector2(12, y), Vector2(12 + dx * mini(k, n - 1), y), AMBRA, 3.0)
+		var y := size.y / 2 + 2; draw_line(Vector2(x_di(0), y), Vector2(x_di(n), y), SMALTO_S, 4.0); draw_line(Vector2(x_di(0), y), Vector2(x_di(pos), y), colore.lerp(AMBRA, 0.35), 4.0)
+		draw_rect(Rect2(x_di(0) - 8, y + 5, 16, 4), NERO); draw_rect(Rect2(x_di(0) - 9, y - 9, 3, 17), NERO)      # la rampa
 		for i in n:
 			var c := SMALTO_S
 			if i < storia.size(): c = [Color("7fbf6c"), AMBRA, Color("e08a3a"), Color("e2543a")][clampi(int(storia[i].g), 0, 3)]
-			var p := Vector2(12 + dx * i, y); draw_circle(p, 8.0 if i != k else 11.0, NERO); draw_circle(p, 6.0 if i != k else 8.0, c if i != k else CREMA)
+			var p := Vector2(x_di(i + 1), y); var ora_qui: bool = i == k and not scoppio >= 0.0; draw_circle(p, 8.0 if not ora_qui else 9.0 + sin(ora * 4.0), NERO if not ora_qui else AMBRA); draw_circle(p, 6.0, c if not ora_qui else NERO)
+		var m := Vector2(x_di(pos), y + (sin(ora * 23.0) * 0.8 if corre else 0.0)); var s := clampf(size.y / 30.0, 0.8, 1.4)
+		if scoppio >= 0.0:
+			for j in 9: var a := TAU * j / 9.0 + 0.3; var r := (6.0 + 16.0 * minf(1.0, scoppio * 1.6)) * s; draw_line(m + Vector2(cos(a), sin(a)) * r * 0.4, m + Vector2(cos(a), sin(a)) * r, AMBRA if j % 2 else Color("e2543a"), 3.0)
+			return
+		var pt := func(l: Array) -> PackedVector2Array: return PackedVector2Array(l.map(func(q): return m + Vector2(q[0], q[1]) * s))
+		if corre: var fl := 15.0 + 5.0 * sin(ora * 41.0); draw_colored_polygon(pt.call([[-17, -4], [-17 - fl, 0], [-17, 4]]), AMBRA); draw_colored_polygon(pt.call([[-17, -2.2], [-17 - fl * 0.55, 0], [-17, 2.2]]), Color("fff4d0"))
+		draw_colored_polygon(pt.call([[-19, -11], [-12, -11], [-5, 0], [-12, 11], [-19, 11], [-15, 0]]), colore.darkened(0.25))        # pinne
+		draw_colored_polygon(pt.call([[-18, -6.5], [9, -6.5], [16, -4.4], [22, 0], [16, 4.4], [9, 6.5], [-18, 6.5]]), NERO)
+		draw_colored_polygon(pt.call([[-16.5, -5], [8, -5], [8, 5], [-16.5, 5]]), CREMA); draw_colored_polygon(pt.call([[8, -5], [14.5, -3.4], [20, 0], [14.5, 3.4], [8, 5]]), colore); draw_colored_polygon(pt.call([[-9, -5], [-5, -5], [-5, 5], [-9, 5]]), colore); draw_circle(m + Vector2(3, 0) * s, 2.4 * s, NERO)
