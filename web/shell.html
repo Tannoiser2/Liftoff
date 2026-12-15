@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0f14">
+<title>Liftoff!</title>
+<link rel="icon" href="img/icona.png">
+<style>
+@font-face { font-family: 'Michroma'; src: url('font/Michroma-Regular.ttf'); }
+@font-face { font-family: 'B612'; src: url('font/B612-Bold.ttf'); }
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+body { color: #ebe4c8; background: #0b0f14; overflow: hidden; touch-action: none; font-family: 'B612', sans-serif; }
+#canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; } #canvas:focus { outline: none; }
+#avvio { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; background: radial-gradient(circle at 50% 130%, #1d4a7a 0, #0b0f14 55%); text-align: center; }
+#avvio h1 { font-family: 'Michroma', sans-serif; font-weight: normal; font-size: min(12vw, 120px); margin: 0; }
+#avvio button { font: inherit; font-size: 26px; color: #fff4e0; background: #b53a27; border: 3px solid #14181a; border-radius: 5px; padding: 16px 46px; cursor: pointer; }
+#stato { font-size: 18px; min-height: 28px; color: #eda63c; } progress { width: 320px; accent-color: #eda63c; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas">Il tuo browser non supporta i canvas.</canvas>
+<div id="avvio"><h1>LIFTOFF!</h1><button id="apri">Accendi i motori</button><div id="stato"></div></div>
+<script src="js/vendor/qrcode.js"></script>
+<script src="$GODOT_URL?v=__VERSIONE__"></script>
+<script type="module">
+import './js/ponte.js?v=__VERSIONE__';
+const C = $GODOT_CONFIG; C.mainPack = (C.mainPack || 'index.pck') + '?v=__VERSIONE__';
+const engine = new Engine(C), stato = document.getElementById('stato');
+async function sveglio() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) { /* ok */ } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sveglio(); });
+let partito = false;
+async function parti() {
+  if (partito) return; partito = true; sveglio();
+  const manca = Engine.getMissingFeatures({ threads: false });
+  if (manca.length) { stato.textContent = 'Questo browser non riesce ad aprire il gioco: ' + manca.join(', '); return; }
+  stato.innerHTML = '<progress id="pr"></progress>'; const pr = document.getElementById('pr');
+  try { await engine.startGame({ onProgress(a, b) { if (a > 0 && b > 0) { pr.value = a; pr.max = b; } } }); document.getElementById('avvio').remove(); }
+  catch (e) { console.error(e); stato.textContent = 'Errore: ' + (e?.message || e); }
+}
+document.getElementById('apri').addEventListener('click', parti);
+if (new URLSearchParams(location.search).has('auto')) parti();
+</script>
+</body>
+</html>
