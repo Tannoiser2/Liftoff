@@ -23,6 +23,7 @@ func _ready() -> void:
 	var o = JSON.parse_string(rete.carica("liftoff_opzioni")) if rete.carica("liftoff_opzioni") != "" else null
 	if o is Dictionary: scene_voli = o.get("voli", "tutti"); _muto(o.get("muto", false))
 	prm = rete.parametri(); _mappa(); menu()
+	if prm.has("scena"): for f in FILM: if f[1] + "_" + f[2] == prm.scena: proietta(f)
 	if prm.has("s") and rete.c_e(): _entra(str(prm.s).to_upper())
 
 func _pieno(p: Control) -> Control:
@@ -63,7 +64,7 @@ func menu() -> void:
 	if rete.carica("liftoff_partita") != "": q.add_child(Stile.tasto("Riprendi la partita", riprendi, true, 20, 58))
 	q.add_child(Stile.rosso(Stile.tasto("Nuova partita", preparazione, false, 20, 58)))
 	var e := Stile.tasto("Entra in una stanza online", entra_stanza, false, 18, 52); e.disabled = not rete.c_e(); q.add_child(e)
-	q.add_child(Stile.tasto("Come si gioca", regole, false, 18, 52)); q.add_child(Stile.tasto("Opzioni", opzioni, false, 18, 52))
+	q.add_child(Stile.tasto("Come si gioca", regole, false, 18, 52)); q.add_child(Stile.tasto("Sala proiezioni", proiezioni, false, 18, 52)); q.add_child(Stile.tasto("Opzioni", opzioni, false, 18, 52))
 	v.add_child(Stile.lab("Da Liftoff! di Fritz Bronner, Task Force Games 1989. Versione digitale privata.", 14, Stile.GRIGIO))
 
 func preparazione() -> void:
@@ -89,6 +90,28 @@ func preparazione() -> void:
 		o.add_child(Stile.tasto(z[1] + (": sì" if prep.opz[z[0]] else ": no"), func(): prep.opz[z[0]] = not prep.opz[z[0]]; preparazione(), prep.opz[z[0]], 14, 40))
 	var f := Stile.h(10); v.add_child(f); f.add_child(Stile.tasto("Indietro", menu)); f.add_child(Stile.molla())
 	var on := Stile.tasto("Apri una stanza online", func(): _apri_stanza()); on.disabled = not rete.c_e(); f.add_child(on); f.add_child(Stile.rosso(Stile.tasto("Comincia", func(): comincia(), false, 20, 54)))
+
+# ------------------------------------------------------------------ sala proiezioni: ogni scena a richiesta
+const FILM := [["Decollo", "decollo", "ok"], ["Incendio in rampa", "decollo", "incendio"], ["Capsula espulsa", "decollo", "espulsione"], ["Scoppio in rampa", "decollo", "esplosione"], ["Scoppio in volo", "decollo", "salita"], ["Accensione orbitale", "orbita", "ok"], ["Passeggiata spaziale", "eva", "ok"], ["Astronauta perduto", "eva", "perso_uno"], ["Attracco", "attracco", "ok"], ["Rotta per la Luna", "rotta", "ok"],
+	["Serbatoio esploso", "viaggio", "bloccato"], ["Frenata lunare", "orbluna", "ok"], ["Discesa", "discesa", "ok"], ["Allunaggio", "allunaggio", "ok"], ["Schianto sulla Luna", "allunaggio", "schianto"], ["Passeggiata lunare", "passeggiata", "ok"], ["Ripartenza", "decluna", "ok"], ["Bloccati sulla Luna", "decluna", "bloccato"], ["Verso Marte", "orbpian", "ok"], ["Rientro", "rientro", "ok"], ["Scudo ceduto", "rientro", "brucia"], ["Ritorno a terra", "recupero", "ok"], ["Capsula che affonda", "recupero", "affonda"], ["Atterraggio della navetta", "recupero", "navetta"]]
+var film_naz := 0
+func proiezioni() -> void:
+	var b := finestra("Sala proiezioni", 940); var r := Stile.h(8); b.add_child(r)
+	for k in 4: var t := Stile.tasto(Dati.NAZ[Dati.ORD_NAZ[k]].nome, func(): film_naz = k; proiezioni(), film_naz == k); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(t)
+	var g := Stile.griglia(4, 8); b.add_child(g)
+	for f in FILM: var t := Stile.tasto(f[0], func(): proietta(f), false, 15, 50); t.custom_minimum_size.x = 228; g.add_child(t)
+	b.add_child(Stile.rosso(Stile.tasto("Chiudi", func(): chiudi_finestra(); menu())))
+func proietta(f: Array) -> void:
+	chiudi_finestra(); _vuota(corpo); _vuota(testa); var nav: bool = f[2] == "navetta"
+	var u := {"passo": f[1], "scena": "ok" if nav else f[2], "ok": f[2] in ["ok", "navetta"], "grav": 0 if f[2] in ["ok", "navetta"] else 3}
+	var x := {"tipo": "marte" if f[1] == "orbpian" else ("all" if f[1] in ["orbluna", "discesa", "allunaggio", "passeggiata", "decluna", "rotta", "viaggio"] else "orb"), "razzo": "C", "mod": "d", "umana": true, "caps": "f" if nav else "c"}
+	if f[1] == "orbpian": x.erase("caps")
+	if mappa: mappa.queue_free(); mappa = null
+	if scena: scena.queue_free()
+	scena = Scena.per(u, x, Dati.ORD_NAZ[film_naz], {"lem": 2}); mondo.add_child(scena); var s := scena
+	var vb := Stile.h(0, BoxContainer.ALIGNMENT_CENTER); vb.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); vb.offset_top = -40; vb.offset_bottom = -40; vb.grow_vertical = Control.GROW_DIRECTION_BEGIN; vb.mouse_filter = Control.MOUSE_FILTER_IGNORE; corpo.add_child(vb); var vp := Stile.pan(Color(Stile.NERO, 0.82), Color.TRANSPARENT, 0, 22, 10); vp.visible = false; vp.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(vp); var l := Stile.lab("", 21, Stile.CREMA); vp.add_child(l)
+	s.voce.connect(func(t): if is_instance_valid(l): l.text = t; vp.visible = t != "")
+	var h := Stile.h(8); h.position = Vector2(16, 14); corpo.add_child(h); h.add_child(Stile.quadrante(f[0], 18)); h.add_child(Stile.tasto("Rivedi", func(): proietta(f))); h.add_child(Stile.rosso(Stile.tasto("Altre scene", proiezioni)))
 
 func comincia() -> void:
 	var gg: Array = []; mie = []
