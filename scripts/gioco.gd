@@ -1,14 +1,15 @@
 extends Node
 ## Liftoff!: menu, preparazione, giro dell'anno, voli, riepilogo, rete.
 
-const VOLI := [["tutti", "Tutte le scene"], ["chiave", "Solo i momenti chiave"], ["nessuno", "Senza scene"]]
+const VOLI := [["tutti", "Tutte, anche quelle dei rivali"], ["mie", "Tutte le mie, dei rivali solo i momenti chiave"], ["chiave", "Solo i momenti chiave"], ["nessuno", "Nessuna scena"]]
+const RITMI := [["calmo", "Calmo"], ["svelto", "Svelto"], ["mano", "Avanti a mano"]]
 var m: Motore; var rete: Rete
 var mondo: Node3D; var mappa: Mappa; var scena: Scena
 var strato: CanvasLayer; var radice: Control; var testa: Control; var corpo: Control; var sopra: Control; var avvisi: VBoxContainer
 var mie: Array = []                 # nazioni comandate da questo schermo
 var online := ""; var ospite := false; var codice := ""; var url := ""; var posti := {}
 var prep := {"reborn": false, "naz": [["usa", "uomo", ""], ["urss", "ia", "audace"], ["europa", "chiuso", ""], ["asia", "chiuso", ""]], "opz": {"avanzate": true, "soccorsi": true, "rifiuto": true, "semestri": false, "attracco_vero": false}}
-var scene_voli := "tutti"; var muto := false
+var scene_voli := "tutti"; var ritmo := "calmo"; var salta_volo := false; var coda_stati: Array = []; var respiro_ospite := 0.0; var muto := false
 var bozza: Array = []; var dich := 0; var dadi_scelti := 1; var progetta := false; var piano_di := -1
 var attesa_ia := 0.0; var firma := ""; var pausa := 0.0; var in_scena := false; var letto := 0; var dopo_scena := Callable()
 var durata_scena := 0.0; var hud := {}; var passata := ""      # nazione a cui e' passato lo schermo (piu' umani sullo stesso tavolo)
@@ -21,7 +22,7 @@ func _ready() -> void:
 	corpo = _pieno(radice); testa = _pieno(radice); sopra = _pieno(radice)
 	avvisi = Stile.v(6); avvisi.position = Vector2(14, 142); avvisi.mouse_filter = Control.MOUSE_FILTER_IGNORE; radice.add_child(avvisi)
 	var o = JSON.parse_string(rete.carica("liftoff_opzioni")) if rete.carica("liftoff_opzioni") != "" else null
-	if o is Dictionary: scene_voli = o.get("voli", "tutti"); _muto(o.get("muto", false))
+	if o is Dictionary: scene_voli = o.get("voli", "tutti"); ritmo = o.get("ritmo", "calmo"); _muto(o.get("muto", false))
 	prm = rete.parametri(); _mappa(); menu()
 	if prm.has("scena"): for f in FILM: if f[1] + "_" + f[2] == prm.scena: proietta(f)
 	if prm.has("s") and rete.c_e(): _entra(str(prm.s).to_upper())
@@ -30,7 +31,7 @@ func _pieno(p: Control) -> Control:
 	var c := Control.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(c); return c
 func _vuota(c: Control) -> void:
 	for k in c.get_children(): c.remove_child(k); k.queue_free()
-func _salva_opz() -> void: rete.salva("liftoff_opzioni", JSON.stringify({"voli": scene_voli, "muto": muto}))
+func _salva_opz() -> void: rete.salva("liftoff_opzioni", JSON.stringify({"voli": scene_voli, "ritmo": ritmo, "muto": muto}))
 func _muto(si: bool) -> void: muto = si; AudioServer.set_bus_mute(0, si)
 
 func _mappa() -> void:
@@ -56,7 +57,7 @@ func chiudi_finestra() -> void: _vuota(sopra)
 
 # ------------------------------------------------------------------ menu e preparazione
 func menu() -> void:
-	m = null; online = ""; mie = []; _vuota(corpo); _vuota(testa); _vuota(sopra); _mappa(); firma = ""
+	coda_stati = []; salta_volo = false; m = null; online = ""; mie = []; _vuota(corpo); _vuota(testa); _vuota(sopra); _mappa(); firma = ""
 	var v := Stile.v(14); v.set_anchors_preset(Control.PRESET_LEFT_WIDE); v.offset_left = 56; v.offset_top = 40; v.offset_bottom = -40; v.alignment = BoxContainer.ALIGNMENT_CENTER; corpo.add_child(v)
 	var t := Stile.lab("LIFTOFF!", 84, Stile.CREMA, Stile.titoli); t.add_theme_constant_override("outline_size", 14); t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); v.add_child(t)
 	v.add_child(Stile.lab("La corsa alla Luna, dal 1956 al 1975", 22, Stile.AMBRA))
@@ -137,7 +138,9 @@ func riprendi() -> void:
 func opzioni() -> void:
 	var b := finestra("Opzioni", 560); b.add_child(Stile.lab("Scene dei voli", 16, Stile.INK, Stile.grasso))
 	for z in VOLI: b.add_child(Stile.tasto(z[1], func(): scene_voli = z[0]; _salva_opz(); opzioni(), scene_voli == z[0]))
-	b.add_child(Stile.para("I momenti chiave: guasti seri, disastri, primi allunaggi. Il resto si legge.", 500, 14))
+	b.add_child(Stile.para("I momenti chiave: guasti seri, disastri, allunaggi. Il resto si legge.", 500, 14))
+	b.add_child(Stile.lab("Ritmo dei rivali e pause fra le scene", 16, Stile.INK, Stile.grasso)); var rr := Stile.h(8); b.add_child(rr)
+	for z in RITMI: var tr := Stile.tasto(z[1], func(): ritmo = z[0]; _salva_opz(); opzioni(), ritmo == z[0]); tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rr.add_child(tr)
 	b.add_child(Stile.tasto("Suono spento" if muto else "Suono acceso", func(): _muto(not muto); _salva_opz(); opzioni(), not muto)); b.add_child(Stile.tasto("Schermo intero", rete.schermo_intero))
 	if m and rete.c_e() and online != "ospite": b.add_child(Stile.tasto("Mostra il codice della stanza" if online == "host" else "Invita altri online", func(): chiudi_finestra(); _mostra_stanza() if online == "host" else _invita()))
 	if m: b.add_child(Stile.tasto("Torna al menu principale", func(): chiudi_finestra(); rete.esci(); posti = {}; menu()))
@@ -230,7 +233,9 @@ func _ricalcola_mie() -> void:
 	if not in_scena: mostra()
 func _ricevi(j: Dictionary, posto: int) -> void:
 	if m == null: m = Motore.new(); chiudi_finestra(); letto = j.diario.size()
-	m.s = Motore.interi(j); var i := _da_posto(posto); mie = [i] if i >= 0 else []; _dopo()
+	coda_stati.append([Motore.interi(j), posto])
+func _prossimo_stato() -> void:
+	var q: Array = coda_stati.pop_front(); m.s = q[0]; var i := _da_posto(int(q[1])); mie = [i] if i >= 0 else []; _dopo()
 func pubblica() -> void:
 	if online == "host": rete.stato(m.s)
 
@@ -316,6 +321,7 @@ func _evento() -> void:
 	else:
 		v.add_child(Stile.para("Scegli:", 430, 16, Stile.INK, Stile.grasso)); var g := Stile.griglia(1 if c.scelte.size() < 8 else 2, 7); v.add_child(g)
 		for k in c.scelte.size(): var t := Stile.tasto(c.scelte[k].t, func(): fai(i, "carta", {"k": k}), false, 15 if c.scelte.size() < 8 else 12, 44); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size.x = 430 if g.columns == 1 else 211; g.add_child(t)
+	if not mio and online != "ospite" and m.g(i).tipo == "ia": v.add_child(Stile.tasto("Avanti", func(): attesa_ia = 1e10, false, 17, 48))
 	# la fila dei giocatori che devono ancora pescare
 	v.add_child(Stile.lab("Carta %d di %d" % [m.s.idx + 1, m.s.ordine.size()], 13))
 
@@ -353,21 +359,26 @@ func _contesto(v: Dictionary) -> Dictionary:
 	if v.m.tipo == "socc": var s: Dictionary = m.s.sosp; if not s.is_empty(): c.caps = s.m.get("caps", "c"); c.naz2 = m.g(s.i).naz
 	return c
 
+## quanto resta sullo schermo cio' che fanno gli altri: calmo si legge con comodo, a mano aspetta il tasto Avanti
+func _pausa(calmo: float, svelto: float) -> float:
+	if salta_volo and m.s.fase == "lanci": return 0.35
+	return {"calmo": calmo, "svelto": svelto, "mano": 1e9}[ritmo]
+
 func _interessa(v: Dictionary) -> bool:
-	if scene_voli == "nessuno": return false
-	var u: Dictionary = v.ult; var mio := io(v.i)
-	if scene_voli == "tutti" and mio: return true
+	if scene_voli == "nessuno" or salta_volo: return false
+	var u: Dictionary = v.ult
+	if scene_voli == "tutti" or (scene_voli == "mie" and io(v.i)): return true
 	if u.passo in ["allunaggio", "passeggiata"] and v.umana: return true
-	return int(u.grav) >= 2 or (u.passo == "decollo" and scene_voli == "tutti" and v.m.tipo in ["pass", "orbl", "all"])
+	return int(u.grav) >= 2 or (u.passo == "decollo" and scene_voli == "mie" and v.m.tipo in ["pass", "orbl", "all"])
 
 func _volo_visto(v: Dictionary) -> void:
 	_novita(); _vuota(corpo); _testata()
 	if v.has("attesa") and v.attesa.tipo == "crisi":      # prima si decide, poi si vede come va a finire
-		in_scena = false
+		in_scena = false; pausa = _pausa(4.5, 1.8)
 		if scene_voli != "nessuno" and (io(v.i) or _interessa(v)): _metti_scena({"passo": v.ult.passo, "scena": "ok", "ok": true}, v, _contesto(v).merged({"attesa": true})); scena.suona("allarme", -10)
 		_lanci()
 	elif _interessa(v): _gira(v)
-	else: in_scena = false; pausa = 0.9 if not io(v.i) else 0.0; _lanci()
+	else: in_scena = false; pausa = _pausa(3.0, 1.0); _lanci()
 
 func _metti_scena(u: Dictionary, v: Dictionary, c: Dictionary) -> void:
 	if mappa: mappa.queue_free(); mappa = null
@@ -386,23 +397,24 @@ func _gira(v: Dictionary) -> void:
 ## Reborn: i passi di una stessa fase scorrono da soli finche' tutto va bene
 const FASI := [["decollo", "orbita"], ["attivita", "acceso", "attracco", "eva"], ["rotta", "rottap", "viaggio", "attracco"], ["orbluna", "discesa", "foto", "allunaggio"], ["orbluna", "attluna"], ["passeggiata", "decluna", "attluna", "attracco2"], ["rottaterra", "viaggio2", "orbterra", "attterra"], ["deorb", "rientro", "recupero"], ["orbpian", "attpian"]]
 func _scorre(v: Dictionary) -> bool:
-	if not m.s.opz.reborn or v.fin or v.has("attesa") or v.ult.is_empty() or int(v.ult.grav) > 0 or not io(v.i): return false
+	if not m.s.opz.reborn or ritmo == "mano" or v.fin or v.has("attesa") or v.ult.is_empty() or int(v.ult.grav) > 0 or not io(v.i): return false
 	var a: String = v.ult.passo; var b := Volo.prossimo(v); return FASI.any(func(f): return a in f and b in f)
 
 func _finita() -> void:
 	if not in_scena: return
-	in_scena = false; pausa = 2.6; _vuota(corpo); _testata(); _lanci()
+	in_scena = false; pausa = _pausa(4.5, 1.8); respiro_ospite = 2.5; _vuota(corpo); _testata(); _lanci()
 
 func _lanci() -> void:
 	var v: Dictionary = m.s.volo
 	if v.is_empty(): return
+	if v.ult.is_empty(): salta_volo = false; pausa = _pausa(3.0, 1.0)      # comincia un volo nuovo
 	if scena == null: 
 		if scene_voli == "nessuno": _mappa_su()
 		else: var p := Volo.prossimo(v); _metti_scena({"passo": "decollo" if p == "" else p, "scena": "ok", "ok": true}, v, {"attesa": true})
 	elif v.k == 0 and v.ult.is_empty() and v.passi.size() and v.passi[0] == "decollo": _metti_scena({"passo": "decollo", "scena": "ok", "ok": true}, v, {"attesa": true})
 	_hud(v, false)
 	if _scorre(v):
-		var f := firma; get_tree().create_timer(1.7).timeout.connect(func(): if m and f == firma and not in_scena and m.s.fase == "lanci" and not m.s.volo.is_empty() and sopra.get_child_count() == 0 and _scorre(m.s.volo): fai(m.s.volo.i, "passo", {}))
+		var f := firma; get_tree().create_timer(3.0 if ritmo != "svelto" else 1.2).timeout.connect(func(): if m and f == firma and not in_scena and m.s.fase == "lanci" and not m.s.volo.is_empty() and sopra.get_child_count() == 0 and _scorre(m.s.volo): fai(m.s.volo.i, "passo", {}))
 
 func _hud(v: Dictionary, gira: bool) -> void:
 	var i: int = v.i; var g := m.g(i); var a := _area(); hud = {"allarme": false}
@@ -416,12 +428,16 @@ func _hud(v: Dictionary, gira: bool) -> void:
 	if v.fin and not gira: nm = "Volo concluso"
 	var rl := Stile.h(10); r.add_child(rl); rl.add_child(Stile.lab(nm, 18, Stile.INK, Stile.titoli))
 	if ps != "" and not v.fin: var pg := Volo.prog(v, ps); rl.add_child(Stile.lab("%s, sicurezza %d%%" % [Dati.PROG[pg].n, sg], 15)); var ba := Stile.Barra.new(sg, 0, 120, 12); ba.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; ba.size_flags_vertical = Control.SIZE_SHRINK_CENTER; rl.add_child(ba)
-	if gira: h.add_child(Stile.tasto("Salta la scena", _finita, false, 16, 54))
+	if gira:
+		h.add_child(Stile.tasto("Salta la scena", _finita, false, 16, 54))
+		if not io(i): h.add_child(Stile.tasto("Salta questo volo", func(): salta_volo = true; _finita(), false, 16, 54))
 	elif v.has("attesa"):
 		if io(int(v.attesa.i)): _decidi(v, a)
-		else: h.add_child(Stile.lab("La decisione spetta a: %s" % m.nome(int(v.attesa.i)), 17, Stile.INK, Stile.grasso))
+		else:
+			h.add_child(Stile.lab("La decisione spetta a: %s" % m.nome(int(v.attesa.i)), 17, Stile.INK, Stile.grasso))
+			if online != "ospite" and m.g(int(v.attesa.i)).tipo == "ia": h.add_child(Stile.tasto("Avanti", func(): attesa_ia = 1e10, false, 18, 54))
 	elif io(i): h.add_child(Stile.rosso(Stile.tasto("Chiudi il volo" if v.fin else ("Lancia!" if ps == "decollo" else "Procedi"), func(): fai(i, "fine_volo" if v.fin else "passo", {}), false, 22, 58)))
-	elif online != "ospite" and g.tipo == "ia": h.add_child(Stile.tasto("Avanti", func(): pausa = 0.0; attesa_ia = 99.0, false, 18, 54))
+	elif online != "ospite" and g.tipo == "ia": h.add_child(Stile.tasto("Avanti", func(): attesa_ia = 1e10, false, 18, 54))
 	# voce e orologio
 	var vb := Stile.h(0, BoxContainer.ALIGNMENT_CENTER); vb.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); vb.offset_bottom = -110; vb.offset_top = -110; vb.grow_vertical = Control.GROW_DIRECTION_BEGIN; vb.mouse_filter = Control.MOUSE_FILTER_IGNORE; a.add_child(vb)
 	hud.voce_p = Stile.pan(Color(Stile.NERO, 0.82), Color.TRANSPARENT, 0, 22, 10); hud.voce_p.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud.voce_p.visible = false; vb.add_child(hud.voce_p); hud.voce = Stile.lab("", 21, Stile.CREMA); hud.voce_p.add_child(hud.voce)
@@ -503,6 +519,9 @@ func _process(dt: float) -> void:
 	if in_scena and scena:
 		durata_scena += dt
 		if durata_scena > 75.0: _finita()
+	if online == "ospite" and m and not in_scena:
+		respiro_ospite -= dt
+		if coda_stati.size() and respiro_ospite <= 0.0: _prossimo_stato()
 	if m == null or online == "ospite" or in_scena or m.s.fase == "fine" or sopra.get_child_count() > 0: return
 	var t := m.di_turno()
 	if t < 0:
@@ -510,7 +529,7 @@ func _process(dt: float) -> void:
 		return
 	if io(t) or m.g(t).tipo != "ia": return
 	attesa_ia += dt
-	var q: float = {"evento": 1.9, "piano": 0.25, "lanci": maxf(0.7, pausa)}.get(m.s.fase, 0.5)
+	var q: float = {"evento": _pausa(4.5 if not m.s.carta.get("fatta", false) else 3.5, 1.5), "piano": 0.25, "lanci": maxf(0.7, pausa)}.get(m.s.fase, 0.5)
 	if attesa_ia < q: return
 	attesa_ia = 0.0; pausa = 0.0
 	if m.s.fase == "piano":       # tutto il piano in una volta

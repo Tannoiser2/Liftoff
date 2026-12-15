@@ -23,6 +23,7 @@ Uso privato nella ludoteca. Per distribuirla ad altri serve il permesso dell'aut
 - `scripts/dati.gd` numeri, `motore.gd` regole e stato (un dizionario JSON), `volo.gd` passi e tabelle dei guasti, `eventi.gd` carte, `ia.gd` i quattro direttori.
 - `scripts/scena_*.gd` scene 3D: lancio, spazio, Luna, rientro. `razzo.gd`, `nave.gd`, `rampa.gd` modelli costruiti a codice, `regia.gd` telecamera (mouse e tocco).
 - `scripts/gioco.gd` giro del gioco, menu, rete; `piano.gd` programmi e progetto dei voli; `stile.gd` console.
+- Opzioni: quali scene vedere (tutte, anche dei rivali, per partenza) e ritmo (calmo, svelto, avanti a mano). Chi gioca online mette in coda gli stati: nessuna scena viene tagliata.
 - Sala proiezioni (menu): ogni scena a richiesta, per le quattro nazioni.
 - `web/js/ponte.js` stanza su Firebase (radice `liftoff/rooms`): chi apre la stanza fa girare regole e avversari, gli altri mandano i comandi.
 
