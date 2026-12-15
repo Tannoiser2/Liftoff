@@ -15,7 +15,7 @@ with sync_playwright() as p:
         q = c.new_page(); q.on('console', lambda m: err.append(m.text) if m.type == 'error' else None); q.on('pageerror', lambda e: err.append(str(e))); q.goto(u); q.wait_for_selector('#avvio', state='detached', timeout=120000); time.sleep(6); return q
     def tocca(q, x, y, s=3): q.bring_to_front(); q.mouse.move(x, y); q.mouse.down(); time.sleep(.15); q.mouse.up(); time.sleep(s)
     a = apri(U); a.screenshot(path=f'{out}/w1.png')
-    tocca(a, 240, 380); a.screenshot(path=f'{out}/w2.png')
+    tocca(a, 240, 354); a.screenshot(path=f'{out}/w2.png')
     tocca(a, 358, 382); tocca(a, 960, 690, 5); a.screenshot(path=f'{out}/w3.png'); k = a.evaluate('FR.codice()'); print('stanza', k)
     g = apri(U + '&s=' + k); g.screenshot(path=f'{out}/w4.png'); tocca(g, 640, 382, 4); g.screenshot(path=f'{out}/w5.png')
     a.bring_to_front(); time.sleep(3); a.screenshot(path=f'{out}/w6.png'); 
